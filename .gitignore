@@ -28,3 +28,8 @@ quarantine/
 .venv/
 venv/
 ENV/
+
+# Integrated pipeline runtime/secrets
+pipeline/host/config.json
+pipeline/out/
+pipeline/vendor/*.zip

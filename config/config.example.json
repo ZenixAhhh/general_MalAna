@@ -4,7 +4,7 @@
   "vmcli": "C:\\Program Files\\VMware\\VMware Workstation\\vmcli.exe",
   "default_vmx": "C:\\Users\\ZenixLapiditoptop\\Documents\\dangerzone\\malware_ana_env\\malware_ana_env.vmx",
   "default_snapshot": "14-22 9-11-2026",
-  "agent_pipeline_dir": "..\\Agent-pipeline-for-MA",
+  "agent_pipeline_dir": "pipeline",
   "guest_user": "",
   "guest_pass": "",
   "guest_root": "C:\\triage",

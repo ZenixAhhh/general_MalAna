@@ -94,11 +94,14 @@ def cmd_bridge(config, args):
         ok, out = bridge.run_check(snapshot=args.snapshot)
         print(out.strip())
     elif sub == "detonate":
-        if not args.sample or not os.path.isfile(args.sample):
+        if not args.guest_sample and (not args.sample or not os.path.isfile(args.sample)):
             print(f"[!] Sample file not found: {args.sample}", file=sys.stderr)
             sys.exit(1)
-        print(f"[*] Delegating detonation of {args.sample} to Agent-pipeline-for-MA...")
-        ok, out = bridge.detonate(args.sample, mode=args.mode, timeout=args.timeout, snapshot=args.snapshot)
+        print(f"[*] Delegating detonation of {args.sample} to pipeline...")
+        ok, out = bridge.detonate(
+            args.sample, mode=args.mode, timeout=args.timeout, snapshot=args.snapshot,
+            guest_sample=args.guest_sample, zip_password=args.zip_password, elevated=args.elevated
+        )
         print(out)
 
 
@@ -197,7 +200,10 @@ def main():
     chk_p.add_argument("--snapshot", "-s", help="Override snapshot name dynamically")
 
     det_p = br_subs.add_parser("detonate", help="Run mal.py detonate via bridge")
-    det_p.add_argument("sample", help="Path to sample file")
+    det_p.add_argument("sample", help="Path to sample file (host path or guest path if --guest-sample)")
+    det_p.add_argument("--guest-sample", action="store_true", help="Sample already lives inside the guest VM")
+    det_p.add_argument("--zip-password", help="Password if sample is an encrypted .zip")
+    det_p.add_argument("--elevated", action="store_true", help="Run sample elevated inside guest")
     det_p.add_argument("--mode", default="full", choices=["basic", "full"], help="Detonation mode")
     det_p.add_argument("--timeout", type=int, default=120, help="Detonation timeout in seconds")
     det_p.add_argument("--snapshot", "-s", help="Dynamic snapshot to revert before/after detonation")

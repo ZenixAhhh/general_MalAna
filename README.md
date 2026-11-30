@@ -1,5 +1,10 @@
 # general_MalAna
 
+> **Disclaimer & Attribution:**  
+> This project is built on top of and integrates components from [`Agent-pipeline-for-MA`](https://github.com/zudangbuon/Agent-pipeline-for-MA) (located under `pipeline/`).  
+> For the standalone, actively updated original version, please visit: **https://github.com/zudangbuon/Agent-pipeline-for-MA**
+
+
 A modular, safety-first Malware Analysis framework designed for both standalone triage and unified interoperability with [`Agent-pipeline-for-MA`](../Agent-pipeline-for-MA).
 
 ---
