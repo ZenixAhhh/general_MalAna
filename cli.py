@@ -115,18 +115,40 @@ def cmd_scan(config, args):
     print(f"File: {results['filename']} ({results['filesize']:,} bytes)")
     print(f"Arch: {results['architecture']}")
     print(f"SHA256: {results['sha256']}")
+    if results.get("imphash"):
+        print(f"ImpHash: {results['imphash']}")
     print(f"Entropy: {results['overall_entropy']} (Packed: {results['is_likely_packed']})")
-    for ind in results["suspicious_indicators"]:
-        print(f"  [!] {ind}")
+
+    if results.get("capabilities"):
+        print(f"\n--- Detected Capabilities ---")
+        for cat, apis in results["capabilities"].items():
+            print(f"  [+] {cat}: {', '.join(apis)}")
+
+    if results.get("suspicious_indicators"):
+        print(f"\n--- Suspicious Triage Alerts ---")
+        for ind in results["suspicious_indicators"]:
+            print(f"  [!] {ind}")
 
     if args.json:
         print("\n" + json.dumps(results, indent=2))
 
     if args.report:
         rep = build_markdown_report(results)
-        with open(args.report, "w", encoding="utf-8") as f:
-            f.write(rep)
-        print(f"[+] Saved Markdown report to: {args.report}")
+        if args.report == "auto":
+            report_dirs = config.get("report_dirs", ["analysis", "report"])
+            sample_tag = os.path.splitext(results["filename"])[0]
+            for rdir in report_dirs:
+                out_dir = os.path.join(rdir, sample_tag)
+                os.makedirs(out_dir, exist_ok=True)
+                target = os.path.join(out_dir, f"{sample_tag}_report.md")
+                with open(target, "w", encoding="utf-8") as f:
+                    f.write(rep)
+                print(f"[+] Saved Markdown report to: {target}")
+        else:
+            os.makedirs(os.path.dirname(os.path.abspath(args.report)), exist_ok=True)
+            with open(args.report, "w", encoding="utf-8") as f:
+                f.write(rep)
+            print(f"[+] Saved Markdown report to: {args.report}")
 
 
 def cmd_yara(config, args):
@@ -184,7 +206,7 @@ def main():
     scan_p = subparsers.add_parser("scan", help="Run standalone static PE triage on a sample")
     scan_p.add_argument("sample", help="Path to sample file")
     scan_p.add_argument("--json", action="store_true", help="Print raw JSON results")
-    scan_p.add_argument("--report", help="Save report to Markdown file")
+    scan_p.add_argument("--report", nargs="?", const="auto", help="Save report to Markdown file (defaults to analysis/<sample>/<sample>_report.md)")
 
     # yara
     yara_p = subparsers.add_parser("yara", help="Generate draft YARA rule for a sample")

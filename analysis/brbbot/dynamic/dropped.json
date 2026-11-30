@@ -1,0 +1,16 @@
+﻿[
+    {
+        "path":  "C:\\ProgramData\\USOPrivate\\UpdateStore\\updatestore51b519d5-b6f5-4333-8df6-e74d7c9aead4.xml",
+        "size":  3009,
+        "state":  "modified",
+        "sha256":  "579FB733CC21D0E66AE0F85A206D4E7B54D72D5753D5C355FBDD90FC923380CF",
+        "magic":  "3c3f786d"
+    },
+    {
+        "path":  "C:\\Users\\REM\\AppData\\Roaming\\brbbot.exe",
+        "size":  75776,
+        "state":  "new",
+        "sha256":  "F47060D0F7DE5EE651878EB18DD2D24B5003BDB03EF4F49879F448F05034A21E",
+        "magic":  "4d5a9000"
+    }
+]

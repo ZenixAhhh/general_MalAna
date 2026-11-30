@@ -9,7 +9,32 @@
   "guest_pass": "",
   "guest_root": "C:\\triage",
   "output_dir": "out",
-  "allowed_net_types": ["hostonly", "pvn", "none", "custom"],
-  "pull_allow_ext": [".json", ".csv", ".txt", ".log", ".c", ".md", ".xml", ".png", ".tsv", ".yar", ".yara"],
-  "pull_max_mb": 64
+  "allowed_net_types": [
+    "hostonly",
+    "pvn",
+    "none",
+    "custom"
+  ],
+  "pull_allow_ext": [
+    ".json",
+    ".csv",
+    ".txt",
+    ".log",
+    ".c",
+    ".md",
+    ".xml",
+    ".png",
+    ".tsv",
+    ".yar",
+    ".yara",
+    ".asm",
+    ".lst"
+  ],
+  "pull_max_mb": 64,
+  "report_dir": "analysis",
+  "report_dirs": [
+    "analysis",
+    "report"
+  ],
+  "disassembler": "IDA Freeware (in-guest)"
 }

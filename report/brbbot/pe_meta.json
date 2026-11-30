@@ -1,0 +1,279 @@
+{
+ "compile_time": {
+  "hex": "0x54ed67c2",
+  "raw": 1424844738,
+  "utc": "2015-02-25 06:12:18 UTC"
+ },
+ "exports": [],
+ "file": "C:\\Users\\REM\\AppData\\Local\\Temp\\brb_triage\\unpack\\brbbot.exe",
+ "file_entropy": 5.918,
+ "file_name": "brbbot.exe",
+ "file_size": 75776,
+ "fs_timestamps": {
+  "created": "2026-11-30 06:43:02 UTC",
+  "modified": "2026-11-30 06:49:31 UTC"
+ },
+ "header": {
+  "bits": 64,
+  "characteristics": "0x0022",
+  "characteristics_flags": [
+   "EXECUTABLE_IMAGE",
+   "LARGE_ADDRESS_AWARE"
+  ],
+  "entry_point": "0x140003f94",
+  "entry_rva": "0x3f94",
+  "image_base": "0x140000000",
+  "is_dll": false,
+  "is_driver": false,
+  "linker": "10.0",
+  "machine": "x86-64",
+  "subsystem": "GUI"
+ },
+ "icon": {
+  "has_icon": false,
+  "note": "no icon resource -- the file shows the generic Windows default in Explorer"
+ },
+ "imphash": "b62920c5b492d7cf3f5a6c4d75948042",
+ "imphash_source": "pe_meta (ordinal imports NOT name-resolved)",
+ "import_count": 115,
+ "imports_by_dll": {
+  "ADVAPI32.dll": [
+   "RegSetValueExA",
+   "RegOpenKeyExA",
+   "RegDeleteValueA",
+   "RegFlushKey",
+   "RegCloseKey",
+   "CryptAcquireContextW",
+   "CryptDeriveKey",
+   "CryptReleaseContext",
+   "CryptEncrypt",
+   "CryptCreateHash",
+   "CryptDestroyKey",
+   "CryptDecrypt",
+   "CryptDestroyHash",
+   "CryptHashData"
+  ],
+  "KERNEL32.dll": [
+   "CreateFileW",
+   "HeapSize",
+   "WriteConsoleW",
+   "SetStdHandle",
+   "LoadLibraryW",
+   "GetStringTypeW",
+   "LCMapStringW",
+   "LeaveCriticalSection",
+   "EnterCriticalSection",
+   "CreateFileA",
+   "FindResourceA",
+   "LoadResource",
+   "HeapAlloc",
+   "HeapFree",
+   "GetProcessHeap",
+   "WriteFile",
+   "SizeofResource",
+   "GetLastError",
+   "LockResource",
+   "GetModuleHandleA",
+   "CloseHandle",
+   "GetComputerNameA",
+   "HeapReAlloc",
+   "MoveFileExA",
+   "WaitForSingleObject",
+   "SetEvent",
+   "GetModuleHandleW",
+   "GetSystemWow64DirectoryA",
+   "CreateProcessA",
+   "GetSystemDirectoryA",
+   "GetEnvironmentVariableA",
+   "CopyFileA",
+   "CreateEventW",
+   "GetModuleFileNameA",
+   "DeleteFileA",
+   "GetFileSize",
+   "ReadFile",
+   "WideCharToMultiByte",
+   "GetProcAddress",
+   "GetTempFileNameA",
+   "GetTempPathA",
+   "FlushFileBuffers",
+   "GetConsoleMode",
+   "GetCommandLineW",
+   "GetStartupInfoW",
+   "TerminateProcess",
+   "GetCurrentProcess",
+   "UnhandledExceptionFilter",
+   "SetUnhandledExceptionFilter",
+   "IsDebuggerPresent",
+   "RtlVirtualUnwind",
+   "RtlLookupFunctionEntry",
+   "RtlCaptureContext",
+   "EncodePointer",
+   "DecodePointer",
+   "GetCPInfo",
+   "GetACP",
+   "GetOEMCP",
+   "IsValidCodePage",
+   "FlsGetValue",
+   "FlsSetValue",
+   "FlsFree",
+   "SetLastError",
+   "GetCurrentThreadId",
+   "FlsAlloc",
+   "ExitProcess",
+   "GetStdHandle",
+   "GetModuleFileNameW",
+   "RtlUnwindEx",
+   "FreeEnvironmentStringsW",
+   "GetEnvironmentStringsW",
+   "SetHandleCount",
+   "InitializeCriticalSectionAndSpinCount",
+   "GetFileType",
+   "DeleteCriticalSection",
+   "HeapSetInformation",
+   "GetVersion",
+   "HeapCreate",
+   "QueryPerformanceCounter",
+   "GetTickCount",
+   "GetCurrentProcessId",
+   "GetSystemTimeAsFileTime",
+   "Sleep",
+   "MultiByteToWideChar",
+   "SetFilePointer",
+   "GetConsoleCP"
+  ],
+  "USER32.dll": [
+   "GetDC"
+  ],
+  "WININET.dll": [
+   "HttpSendRequestA",
+   "InternetQueryDataAvailable",
+   "InternetReadFile",
+   "InternetCloseHandle",
+   "HttpQueryInfoA",
+   "InternetConnectA",
+   "InternetOpenA",
+   "HttpOpenRequestA",
+   "InternetSetOptionA"
+  ],
+  "WS2_32.dll": [
+   "ord52",
+   "ord116",
+   "ord115",
+   "ord12",
+   "ord57"
+  ]
+ },
+ "manifest": false,
+ "md5": "1c7243c8f3586b799a5f9a2e4200aa92",
+ "ordinal_imports": 5,
+ "resources": [
+  {
+   "id": 101,
+   "rva": 94320,
+   "size": 73,
+   "type": "named"
+  }
+ ],
+ "section_notes": [],
+ "sections": [
+  {
+   "entropy": 6.349,
+   "flag_names": [
+    "CODE",
+    "EXECUTE",
+    "READ"
+   ],
+   "flags": "0x60000020",
+   "md5": "bbd3af727b760f43f79949ed12967f15",
+   "name": ".text",
+   "perm": "rx",
+   "rawsize": 50176,
+   "sha256": "ea37fa217219f7386ca98011dda7fac1f7f7cc24895cf9273d49640b63b01fff",
+   "vaddr": "0x140001000",
+   "vsize": 49823
+  },
+  {
+   "entropy": 4.76,
+   "flag_names": [
+    "INITIALIZED_DATA",
+    "READ"
+   ],
+   "flags": "0x40000040",
+   "md5": "17f740269d4d7b5a4dba2dcf5f974db6",
+   "name": ".rdata",
+   "perm": "r",
+   "rawsize": 14848,
+   "sha256": "66243010815564074a14e8cb5afa99ea9cc536112be06d94772b43ca02aba5cc",
+   "vaddr": "0x14000e000",
+   "vsize": 14426
+  },
+  {
+   "entropy": 1.973,
+   "flag_names": [
+    "INITIALIZED_DATA",
+    "READ",
+    "WRITE"
+   ],
+   "flags": "0xc0000040",
+   "md5": "2e35bbdf7154182a22115a6f25bfa771",
+   "name": ".data",
+   "perm": "rw",
+   "rawsize": 5120,
+   "sha256": "1649f5ba302336d40f72b66a60bea442e80cb7d203564945df36b3c37dd31b0e",
+   "vaddr": "0x140012000",
+   "vsize": 15616
+  },
+  {
+   "entropy": 4.505,
+   "flag_names": [
+    "INITIALIZED_DATA",
+    "READ"
+   ],
+   "flags": "0x40000040",
+   "md5": "41d59b361c2388908534d43ad9beeafc",
+   "name": ".pdata",
+   "perm": "r",
+   "rawsize": 3072,
+   "sha256": "8bb63485bae4c760978139368ffd882815d116d92a830c3e019355c64c75f4b0",
+   "vaddr": "0x140016000",
+   "vsize": 2820
+  },
+  {
+   "entropy": 1.868,
+   "flag_names": [
+    "INITIALIZED_DATA",
+    "READ"
+   ],
+   "flags": "0x40000040",
+   "md5": "60dbb5e97fab0b4434173e100d16967c",
+   "name": ".rsrc",
+   "perm": "r",
+   "rawsize": 512,
+   "sha256": "a10593dad8bf8d9dbcb2ba3de64444e8dc694d072885bcfde78782d785120388",
+   "vaddr": "0x140017000",
+   "vsize": 192
+  },
+  {
+   "entropy": 2.555,
+   "flag_names": [
+    "INITIALIZED_DATA",
+    "DISCARDABLE",
+    "READ"
+   ],
+   "flags": "0x42000040",
+   "md5": "839270e9b89f3de10367cb764b52800f",
+   "name": ".reloc",
+   "perm": "r",
+   "rawsize": 1024,
+   "sha256": "58cd917c1aaa4463384d70f2e8d0e60edcfed2bb8640a086fa4428b627aa3226",
+   "vaddr": "0x140018000",
+   "vsize": 774
+  }
+ ],
+ "sha1": "4db5a8e237937b6d7b435a8506b8584121a7e9e3",
+ "sha256": "f47060d0f7de5ee651878eb18dd2d24b5003bdb03ef4f49879f448f05034a21e",
+ "signature": {
+  "signed": false
+ },
+ "version_info": {}
+}

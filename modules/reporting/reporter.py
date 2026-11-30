@@ -1,6 +1,6 @@
 """Report builder generating Markdown reports."""
 
-def build_markdown_report(meta, iocs=None, dynamic_summary=None):
+def build_markdown_report(meta, iocs=None):
     md = []
     md.append(f"# Malware Analysis Report: {meta.get('filename', 'Unknown')}\n")
     md.append("## Executive Summary")
@@ -14,7 +14,16 @@ def build_markdown_report(meta, iocs=None, dynamic_summary=None):
     md.append("## Hashes")
     md.append(f"- **MD5:** `{meta.get('md5')}`")
     md.append(f"- **SHA1:** `{meta.get('sha1')}`")
-    md.append(f"- **SHA256:** `{meta.get('sha256')}`\n")
+    md.append(f"- **SHA256:** `{meta.get('sha256')}`")
+    if meta.get("imphash"):
+        md.append(f"- **ImpHash:** `{meta.get('imphash')}`")
+    md.append("")
+
+    if meta.get("capabilities"):
+        md.append("## Behavioral Capabilities (Static Import Mapping)")
+        for cat, apis in meta["capabilities"].items():
+            md.append(f"- **{cat}:** `{', '.join(apis)}`")
+        md.append("")
 
     if meta.get("suspicious_indicators"):
         md.append("## Suspicious Indicators & Triage Alerts")
@@ -31,6 +40,19 @@ def build_markdown_report(meta, iocs=None, dynamic_summary=None):
         if sec.get("writable"): flags.append("WRITE")
         md.append(f"| `{sec['name']}` | `{sec['virtual_address']}` | {sec['raw_size']:,} | {sec['entropy']} | {','.join(flags) or 'RO'} |")
     md.append("")
+
+    if meta.get("imports"):
+        md.append("## Key Imported Libraries & APIs")
+        for dll, funcs in sorted(meta["imports"].items()):
+            md.append(f"### `{dll}` ({len(funcs)} imports)")
+            if len(funcs) <= 12:
+                for func in funcs:
+                    md.append(f"- `{func}`")
+            else:
+                for func in funcs[:8]:
+                    md.append(f"- `{func}`")
+                md.append(f"- *... and {len(funcs)-8} more functions*")
+            md.append("")
 
     if iocs:
         md.append("## Indicators of Compromise (IOCs)")

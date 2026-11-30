@@ -1,4 +1,4 @@
-"""Static Portable Executable (PE) analyzer implemented with Python stdlib."""
+"""Static Portable Executable (PE) analyzer with IAT, imphash, and capability detection."""
 
 import os
 import struct
@@ -23,11 +23,77 @@ def shannon_entropy(data):
     return round(entropy, 4)
 
 
+SUSPICIOUS_APIS = {
+    "Process Injection": [
+        "virtualallocex", "writeprocessmemory", "createremotethread", "setthreadcontext",
+        "queueuserapc", "ntmapviewofsection", "zwmapviewofsection", "rtlcreatethread"
+    ],
+    "Memory Manipulation": [
+        "virtualalloc", "virtualprotect", "virtualprotectex", "heapcreate"
+    ],
+    "Dynamic API Resolution": [
+        "loadlibrarya", "loadlibraryw", "loadlibraryexa", "loadlibraryexw",
+        "getprocaddress", "ldrloaddll", "ldrgetprocedureaddress"
+    ],
+    "Anti-Debugging & Evasion": [
+        "isdebuggerpresent", "checkremotedebuggerpresent", "outputdebugstringa",
+        "outputdebugstringw", "ntqueryinformationprocess", "zwqueryinformationprocess",
+        "findwindowa", "findwindoww", "tickcount", "gettickcount", "queryperformancecounter"
+    ],
+    "Persistence": [
+        "regsetvalueexa", "regsetvaluew", "regcreatekeyexa", "regcreatekeyw",
+        "createservicea", "createservicew", "openscmanagera", "openscmanagerw"
+    ],
+    "Networking & C2": [
+        "internetopena", "internetopenw", "internetconnecta", "internetconnectw",
+        "httpopenrequesta", "httpopenrequestw", "httpsendrequesta", "httpsendrequestw",
+        "urldownloadtofilea", "urldownloadtofilew", "wsastartup", "socket", "connect",
+        "send", "recv", "gethostbyname"
+    ],
+    "Execution & Process Spawning": [
+        "createprocessa", "createprocessw", "shellexecutea", "shellexecutew",
+        "winexec", "system"
+    ],
+    "File & Directory Drop/Traversal": [
+        "createfilea", "createfilew", "writefile", "copyfilea", "copyfilew",
+        "movefilea", "movefilew", "findfirstfilea", "findnextfilea", "createfilemappinga"
+    ],
+    "Spyware / Keylogging": [
+        "setwindowshookexa", "setwindowshookexw", "getasynckeystate", "getkeystate"
+    ]
+}
+
+
 class PEAnalyzer:
     def __init__(self, filepath):
         self.filepath = filepath
         self.filesize = os.path.getsize(filepath)
         self.data = None
+        self.sections_raw = []
+
+    def rva_to_offset(self, rva):
+        """Translate Relative Virtual Address (RVA) to raw file offset."""
+        for sec in self.sections_raw:
+            v_addr = sec["v_addr"]
+            v_size = sec["v_size"]
+            raw_ptr = sec["raw_ptr"]
+            raw_size = sec["raw_size"]
+            # Some sections have v_size < raw_size or vice versa
+            effective_size = max(v_size, raw_size)
+            if v_addr <= rva < v_addr + effective_size:
+                offset = raw_ptr + (rva - v_addr)
+                if offset < len(self.data):
+                    return offset
+        return None
+
+    def read_cstr(self, offset, max_len=256):
+        """Read a null-terminated ASCII string from raw data."""
+        if offset is None or offset >= len(self.data):
+            return ""
+        end = self.data.find(b"\x00", offset, offset + max_len)
+        if end == -1:
+            end = min(offset + max_len, len(self.data))
+        return self.data[offset:end].decode("latin-1", errors="replace")
 
     def analyze(self):
         with open(self.filepath, "rb") as f:
@@ -45,6 +111,9 @@ class PEAnalyzer:
             "sections": [],
             "overall_entropy": shannon_entropy(self.data),
             "is_likely_packed": False,
+            "imphash": None,
+            "imports": {},
+            "capabilities": {},
             "suspicious_indicators": []
         }
 
@@ -54,7 +123,7 @@ class PEAnalyzer:
 
         results["is_pe"] = True
         pe_offset = struct.unpack_from("<I", self.data, 0x3C)[0]
-        if pe_offset + 4 > len(self.data) or self.data[pe_offset:pe_offset+4] != b"PE\x00\x00":
+        if pe_offset + 24 > len(self.data) or self.data[pe_offset:pe_offset+4] != b"PE\x00\x00":
             results["suspicious_indicators"].append("Missing PE signature at e_lfanew")
             return results
 
@@ -64,7 +133,8 @@ class PEAnalyzer:
             "<HHIIIHH", self.data, coff_offset
         )
 
-        results["architecture"] = "x86 (32-bit)" if machine == 0x014c else ("x64 (64-bit)" if machine == 0x8664 else f"0x{machine:04x}")
+        is_64bit = (machine == 0x8664)
+        results["architecture"] = "x64 (64-bit)" if is_64bit else ("x86 (32-bit)" if machine == 0x014c else f"0x{machine:04x}")
         try:
             results["compile_time"] = datetime.fromtimestamp(timedate, timezone.utc).isoformat()
         except Exception:
@@ -73,8 +143,13 @@ class PEAnalyzer:
         # Optional Header
         opt_hdr_offset = coff_offset + 20
         magic = struct.unpack_from("<H", self.data, opt_hdr_offset)[0]
+        is_pe32_plus = (magic == 0x20b)
 
-        # Sections
+        # Data directories offset
+        # PE32: 96 bytes before DataDirectories. PE32+: 112 bytes before DataDirectories.
+        dd_offset = opt_hdr_offset + (112 if is_pe32_plus else 96)
+
+        # Parse Sections
         section_tbl_offset = opt_hdr_offset + opt_hdr_size
         high_entropy_sections = 0
 
@@ -86,6 +161,14 @@ class PEAnalyzer:
             name = sec_bytes[:8].decode("latin-1", errors="replace").rstrip("\x00")
             v_size, v_addr, raw_size, raw_ptr = struct.unpack_from("<IIII", sec_bytes, 8)
             sec_chars = struct.unpack_from("<I", sec_bytes, 36)[0]
+
+            self.sections_raw.append({
+                "name": name,
+                "v_addr": v_addr,
+                "v_size": v_size,
+                "raw_ptr": raw_ptr,
+                "raw_size": raw_size
+            })
 
             sec_data = self.data[raw_ptr:raw_ptr+raw_size] if (raw_ptr + raw_size <= len(self.data)) else b""
             entropy = shannon_entropy(sec_data)
@@ -112,4 +195,90 @@ class PEAnalyzer:
             results["is_likely_packed"] = True
             results["suspicious_indicators"].append(f"High entropy detected ({high_entropy_sections} section(s) > 7.0) - Likely packed or encrypted")
 
+        # Parse Import Table (Directory index 1: IMAGE_DIRECTORY_ENTRY_IMPORT)
+        if len(self.data) >= dd_offset + 16:
+            import_rva, import_size = struct.unpack_from("<II", self.data, dd_offset + 8)
+            if import_rva and import_size:
+                import_offset = self.rva_to_offset(import_rva)
+                if import_offset:
+                    self._parse_imports(import_offset, is_pe32_plus, results)
+
+        # Match capabilities
+        self._detect_capabilities(results)
+
         return results
+
+    def _parse_imports(self, import_offset, is_64bit, results):
+        """Parse Import Directory Table (IDT) and compute imphash."""
+        imphash_items = []
+        curr = import_offset
+        ptr_size = 8 if is_64bit else 4
+
+        while curr + 20 <= len(self.data):
+            orig_first_thunk, timedate, fwd_chain, name_rva, first_thunk = struct.unpack_from(
+                "<IIIII", self.data, curr
+            )
+            if orig_first_thunk == 0 and name_rva == 0 and first_thunk == 0:
+                break  # Null descriptor terminates table
+
+            dll_name = self.read_cstr(self.rva_to_offset(name_rva)).lower()
+            if not dll_name:
+                curr += 20
+                continue
+
+            thunk_rva = orig_first_thunk if orig_first_thunk != 0 else first_thunk
+            thunk_offset = self.rva_to_offset(thunk_rva)
+
+            if dll_name not in results["imports"]:
+                results["imports"][dll_name] = []
+
+            if thunk_offset:
+                t_curr = thunk_offset
+                while t_curr + ptr_size <= len(self.data):
+                    val = struct.unpack_from("<Q" if is_64bit else "<I", self.data, t_curr)[0]
+                    if val == 0:
+                        break
+
+                    ordinal_mask = 0x8000000000000000 if is_64bit else 0x80000000
+                    if val & ordinal_mask:
+                        ordinal = val & 0xFFFF
+                        func_name = f"ord({ordinal})"
+                    else:
+                        hint_name_offset = self.rva_to_offset(val)
+                        if hint_name_offset and hint_name_offset + 2 < len(self.data):
+                            func_name = self.read_cstr(hint_name_offset + 2)
+                        else:
+                            func_name = "unknown"
+
+                    results["imports"][dll_name].append(func_name)
+                    # For imphash: strip .dll / .ocx / .sys
+                    clean_dll = dll_name
+                    for ext in [".dll", ".sys", ".ocx"]:
+                        if clean_dll.endswith(ext):
+                            clean_dll = clean_dll[:-len(ext)]
+                            break
+                    imphash_items.append(f"{clean_dll}.{func_name.lower()}")
+
+                    t_curr += ptr_size
+
+            curr += 20
+
+        # Compute standard imphash
+        if imphash_items:
+            results["imphash"] = hashlib.md5(",".join(imphash_items).encode("latin-1")).hexdigest()
+
+    def _detect_capabilities(self, results):
+        """Match imported APIs against known malware behavior categories."""
+        all_funcs = set()
+        for dll, funcs in results["imports"].items():
+            for f in funcs:
+                all_funcs.add(f.lower())
+
+        for category, target_apis in SUSPICIOUS_APIS.items():
+            matched = [api for api in target_apis if api in all_funcs]
+            if matched:
+                results["capabilities"][category] = matched
+                results["suspicious_indicators"].append(
+                    f"Capability '{category}': {', '.join(matched[:5])}" +
+                    (f" (+{len(matched)-5} more)" if len(matched) > 5 else "")
+                )

@@ -1,0 +1,23 @@
+mode         : basic   timeout=20s   PE=True
+monitors     : procmon=False fakenet=False
+launched pid : 4416   killed: []
+
+counts:
+  dropped_new        1
+  dropped_modified   1
+  deleted            0
+  reg_new            0
+  reg_changed        0
+  new_processes      1
+  new_services       0
+  new_tasks          0
+  tcp_endpoints      0
+  dns_names          4
+
+DNS names resolved:
+  1.0.0.127.in-addr.arpa                        brb.3dstats.by
+  brb.3dstats.by                                127.0.0.1
+  brb.3dtuts.by                                 192.168.220.134
+  134.220.168.192.in-addr.arpa                  brb.3dtuts.by
+
+next: dyn.py persist / proc / net / dropped / reg

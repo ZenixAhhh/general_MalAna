@@ -1,0 +1,26 @@
+﻿{
+    "dns":  [
+                {
+                    "name":  "1.0.0.127.in-addr.arpa",
+                    "data":  "brb.3dstats.by"
+                },
+                {
+                    "name":  "brb.3dstats.by",
+                    "data":  "127.0.0.1"
+                },
+                {
+                    "name":  "brb.3dtuts.by",
+                    "data":  "192.168.220.134"
+                },
+                {
+                    "name":  "134.220.168.192.in-addr.arpa",
+                    "data":  "brb.3dtuts.by"
+                }
+            ],
+    "endpoints":  [
+
+                  ],
+    "raw_samples":  [
+
+                    ]
+}
