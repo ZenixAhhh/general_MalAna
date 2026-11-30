@@ -8,7 +8,7 @@
   "guest_user": "",
   "guest_pass": "",
   "guest_root": "C:\\triage",
-  "output_dir": "out",
+  "output_dir": "report",
   "allowed_net_types": [
     "hostonly",
     "pvn",
@@ -31,10 +31,6 @@
     ".lst"
   ],
   "pull_max_mb": 64,
-  "report_dir": "analysis",
-  "report_dirs": [
-    "analysis",
-    "report"
-  ],
+  "report_dir": "report",
   "disassembler": "IDA Freeware (in-guest)"
 }

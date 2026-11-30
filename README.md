@@ -1,7 +1,7 @@
 # general_MalAna
 
 > **Disclaimer & Attribution:**  
-> This project is built on top of and integrates components from [`Agent-pipeline-for-MA`](https://github.com/zudangbuon/Agent-pipeline-for-MA) (located under `pipeline/`).  
+> This project is built in parallel with the integrated components from [`Agent-pipeline-for-MA`](https://github.com/zudangbuon/Agent-pipeline-for-MA) (located under `pipeline/`).  
 > For the standalone, actively updated original version, please visit: **https://github.com/zudangbuon/Agent-pipeline-for-MA**
 
 
