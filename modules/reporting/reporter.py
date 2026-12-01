@@ -1,6 +1,8 @@
 """Report builder generating Markdown reports."""
 
 def build_markdown_report(meta, iocs=None):
+    if iocs is None:
+        iocs = meta.get("iocs")
     md = []
     md.append(f"# Malware Analysis Report: {meta.get('filename', 'Unknown')}\n")
     md.append("## Executive Summary")
@@ -54,7 +56,7 @@ def build_markdown_report(meta, iocs=None):
                 md.append(f"- *... and {len(funcs)-8} more functions*")
             md.append("")
 
-    if iocs:
+    if iocs and any(iocs.values()):
         md.append("## Indicators of Compromise (IOCs)")
         for category, items in iocs.items():
             if items:

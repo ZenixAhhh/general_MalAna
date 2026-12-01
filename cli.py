@@ -225,8 +225,14 @@ def main():
     if args.command == "status":
         cmd_status(config, args)
     elif args.command == "vm":
+        if not args.vm_action:
+            vm_p.print_help()
+            sys.exit(1)
         cmd_vm(config, args)
     elif args.command == "bridge":
+        if not args.bridge_action:
+            br_p.print_help()
+            sys.exit(1)
         cmd_bridge(config, args)
     elif args.command == "scan":
         cmd_scan(config, args)

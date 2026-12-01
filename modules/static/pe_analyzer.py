@@ -1,10 +1,13 @@
 """Static Portable Executable (PE) analyzer with IAT, imphash, and capability detection."""
 
 import os
+import re
 import struct
 import math
 import hashlib
 from datetime import datetime, timezone
+
+from modules.intelligence.ioc_extractor import IOCExtractor
 
 
 def shannon_entropy(data):
@@ -95,6 +98,35 @@ class PEAnalyzer:
             end = min(offset + max_len, len(self.data))
         return self.data[offset:end].decode("latin-1", errors="replace")
 
+    def _extract_strings(self, min_len=6, max_strings=10000):
+        """Extract printable ASCII and UTF-16LE strings from raw bytes (read-only)."""
+        if not self.data:
+            return []
+
+        ascii_re = re.compile(rb"[\x20-\x7e]{" + str(min_len).encode("ascii") + rb",}")
+        utf16_re = re.compile(rb"(?:[\x20-\x7e]\x00){" + str(min_len).encode("ascii") + rb",}")
+
+        strings = []
+        seen = set()
+
+        for match in ascii_re.finditer(self.data):
+            s = match.group().decode("ascii", errors="ignore")
+            if s not in seen:
+                seen.add(s)
+                strings.append(s)
+                if len(strings) >= max_strings:
+                    return strings
+
+        for match in utf16_re.finditer(self.data):
+            s = match.group().decode("utf-16-le", errors="ignore")
+            if s not in seen:
+                seen.add(s)
+                strings.append(s)
+                if len(strings) >= max_strings:
+                    return strings
+
+        return strings
+
     def analyze(self):
         with open(self.filepath, "rb") as f:
             self.data = f.read()
@@ -114,6 +146,7 @@ class PEAnalyzer:
             "imphash": None,
             "imports": {},
             "capabilities": {},
+            "iocs": {},
             "suspicious_indicators": []
         }
 
@@ -205,6 +238,10 @@ class PEAnalyzer:
 
         # Match capabilities
         self._detect_capabilities(results)
+
+        # Extract static strings and IOCs
+        extracted_strings = self._extract_strings()
+        results["iocs"] = IOCExtractor.extract_from_text("\n".join(extracted_strings))
 
         return results
 

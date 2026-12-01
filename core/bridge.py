@@ -37,7 +37,7 @@ class AgentPipelineBridge:
         if guest_sample:
             cmd += ["--guest-sample", sample_path]
         else:
-            cmd.append(sample_path)
+            cmd.append(os.path.abspath(sample_path))
         cmd += ["--mode", mode, "--timeout", str(timeout)]
         if zip_password:
             cmd += ["--zip-password", zip_password]

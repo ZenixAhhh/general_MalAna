@@ -65,7 +65,14 @@ def check_vmx_isolation(vmx_path, allowed_net_types=None):
     return is_safe, findings
 
 
-def is_allowed_artifact(filename, allow_exts, max_mb=64):
+def is_allowed_artifact(filename, allow_exts, max_mb=64, size_bytes=None):
     """Check if an artifact extracted from VM is safe to store on host."""
     ext = os.path.splitext(filename)[1].lower()
-    return ext in [e.lower() for e in allow_exts]
+    if ext not in [e.lower() for e in allow_exts]:
+        return False
+    max_bytes = max_mb * 1024 * 1024
+    if size_bytes is not None:
+        return size_bytes <= max_bytes
+    if os.path.isfile(filename):
+        return os.path.getsize(filename) <= max_bytes
+    return True

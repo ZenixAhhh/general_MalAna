@@ -23,9 +23,12 @@ class VMManager:
 
     def is_running(self, vmx=None):
         vmx = vmx or self.vmx
+        if not vmx:
+            return False
+        vmx_norm = os.path.normcase(os.path.abspath(vmx))
         code, out, _ = self._call_vmrun("list")
         if code == 0:
-            return os.path.normcase(vmx) in os.path.normcase(out)
+            return vmx_norm in os.path.normcase(out)
         return False
 
     def list_snapshots(self, vmx=None):
