@@ -6,6 +6,16 @@ from core.safety import check_vmx_isolation, is_allowed_artifact
 
 
 class TestSafety(unittest.TestCase):
+    def test_present_nic_without_explicit_connection_type_fails(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            vmx_path = os.path.join(tmpdir, "ambiguous.vmx")
+            with open(vmx_path, "w", encoding="utf-8") as vmx:
+                vmx.write('  ethernet0.present = "TRUE"\nisolation.tools.hgfs.disable = "TRUE"\n')
+            is_safe, findings = check_vmx_isolation(vmx_path)
+
+        self.assertFalse(is_safe)
+        self.assertTrue(any(level == "FAIL" and "ethernet0" in msg for level, msg in findings))
+
     def test_is_allowed_artifact_extensions_and_case(self):
         allow = [".txt", ".json", ".LOG"]
         self.assertTrue(is_allowed_artifact("report.txt", allow))

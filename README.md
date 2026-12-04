@@ -50,6 +50,45 @@ A modular, safety-first Malware Analysis framework designed for both standalone 
 
 ## Quick Start
 
+### Static malware analysis with an LLM and VMware
+
+Open a new agent session in this checkout and invoke
+`$malware-analysis-ida-bridge`. If your client does not discover repo skills
+automatically, ask it to read
+[the VMware static-analysis skill](.agents/skills/malware-analysis-ida-bridge/SKILL.md)
+and [the reporting skill](.agents/skills/malware-static-report/SKILL.md).
+Give it the extracted guest file path and the desired report folder. For example:
+
+> Use $malware-analysis-ida-bridge on `C:\Lab\sample.exe` in my running VMware
+> guest. Save a static report draft, screenshots where they can be verified, and
+> an `in_depth_findings.txt` figure guide in `out/sample`. I will handle dynamic analysis.
+
+Configure the VMX path and VMware Tools credentials in the environment or the
+ignored `config/config.json`. For example, from native PowerShell:
+
+```powershell
+$env:VMX_PATH = 'D:\VMs\Analysis\Analysis.vmx'
+$env:GUEST_USER = Read-Host 'Guest username'
+$env:GUEST_PASS = [System.Net.NetworkCredential]::new('', (Read-Host 'Guest password' -AsSecureString)).Password
+
+python -B cli.py guest-static check
+python -B cli.py guest-static metadata 'C:\Lab\sample.exe' --guest-python 'C:\Tools\Python\python.exe' --out 'out\sample\pe-metadata.json'
+python -B cli.py guest-static capture --out 'out\sample\01-pestudio.png'
+Remove-Item Env:GUEST_PASS
+```
+
+Use trusted Python 3.5 or later inside the guest. The metadata command runs the
+bundled parser there and exports hashes, PE headers, imports, entropy, and bounded
+string results as JSON. For advanced static analysis use guest IDA or an offline
+disassembler. Export a listing with `guest-static listing` if your IDA version
+supports it. The screenshot command captures the current screen, so bring the
+intended evidence into view first.
+
+Start or resume the intended guest yourself. Use a disconnected adapter or a
+host-only segment without an external route, with shared folders, clipboard,
+and drag-and-drop disabled. The static commands leave VM power, snapshots, and
+networking settings as configured. The sample stays inside the guest.
+
 ### 1. Dynamic Snapshot Operations
 List all snapshots and check which is active or newest:
 ```bash

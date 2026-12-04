@@ -9,6 +9,7 @@ config/config.json
 
 # Analysis outputs and artifacts
 out/
+/evd/
 *.log
 *.bak
 *.scoreboard

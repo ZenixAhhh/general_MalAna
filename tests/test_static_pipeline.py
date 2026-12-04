@@ -6,6 +6,7 @@ import unittest
 from modules.intelligence.yara_generator import generate_yara_rule
 from modules.reporting.reporter import build_markdown_report
 from modules.static.pe_analyzer import PEAnalyzer
+from pipeline.host.pe_meta import analyse
 
 
 def _build_synthetic_pe(ascii_ioc: bytes, utf16_ioc: str) -> bytes:
@@ -73,6 +74,22 @@ def _build_synthetic_pe(ascii_ioc: bytes, utf16_ioc: str) -> bytes:
 
 
 class TestStaticPipeline(unittest.TestCase):
+    def test_guest_metadata_reports_raw_string_offsets(self):
+        ascii_value = "review.example"
+        wide_value = "example filename"
+        pe_bytes = _build_synthetic_pe(ascii_value.encode("ascii"), wide_value)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sample_path = os.path.join(tmpdir, "sample")
+            with open(sample_path, "wb") as sample:
+                sample.write(pe_bytes)
+            result = analyse(sample_path, include_strings=True)
+
+        for encoding, value in (("ascii", ascii_value), ("utf-16le", wide_value)):
+            entry = next(item for item in result["strings"][encoding] if item["value"] == value)
+            start = int(entry["offset"], 16)
+            encoded = value.encode(encoding)
+            self.assertEqual(pe_bytes[start:start + len(encoded)], encoded)
+
     def test_pe_analyze_report_and_yara_with_ascii_and_utf16_iocs(self):
         ascii_url = "http://evil-c2.example.com/beacon"
         utf16_ip = "45.33.32.156"

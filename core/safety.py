@@ -30,8 +30,11 @@ def check_vmx_isolation(vmx_path, allowed_net_types=None):
         vmx = f.read()
 
     # 1. Check network connection types
-    nic_matches = re.findall(r'^ethernet(\d+)\.connectionType\s*=\s*"([^"]+)"', vmx, re.I | re.M)
-    present_nics = set(re.findall(r'^ethernet(\d+)\.present\s*=\s*"TRUE"', vmx, re.I | re.M))
+    nic_matches = re.findall(r'^[ \t]*ethernet(\d+)\.connectionType\s*=\s*"([^"]+)"', vmx, re.I | re.M)
+    present_nics = set(re.findall(r'^[ \t]*ethernet(\d+)\.present\s*=\s*"TRUE"', vmx, re.I | re.M))
+    for nic_num in sorted(present_nics - {number for number, _ in nic_matches}):
+        is_safe = False
+        findings.append(("FAIL", f"ethernet{nic_num} is present but has no explicit connection type"))
 
     if not nic_matches and not present_nics:
         findings.append(("OK", "No NICs present in VMX (Air-gapped)"))

@@ -8,6 +8,7 @@ import json
 from config.settings import load_config
 from core.vm_manager import VMManager
 from core.bridge import AgentPipelineBridge
+from core.guest_static import run_guest_static
 from modules.static.pe_analyzer import PEAnalyzer
 from modules.intelligence.yara_generator import generate_yara_rule
 from modules.reporting.reporter import build_markdown_report
@@ -208,6 +209,20 @@ def main():
     det_p.add_argument("--snapshot", "-s", help="Dynamic snapshot to revert before/after detonation")
 
     # scan
+    guest_p = subparsers.add_parser("guest-static", help="Collect static evidence from a running VMware guest")
+    guest_p.add_argument("--vmx", help="Override the locally configured VMX path")
+    guest_subs = guest_p.add_subparsers(dest="guest_static_action", required=True)
+    guest_subs.add_parser("check", help="Check the selected VMX and running state")
+    metadata_p = guest_subs.add_parser("metadata", help="Parse an extracted PE inside the guest")
+    metadata_p.add_argument("sample", help="Absolute guest path to the extracted PE")
+    metadata_p.add_argument("--guest-python", help="Absolute guest path to trusted Python 3.5+")
+    metadata_p.add_argument("--out", required=True, help="New host JSON evidence file")
+    listing_p = guest_subs.add_parser("listing", help="Collect an existing IDA text export")
+    listing_p.add_argument("guest_listing", help="Absolute guest .asm or .lst path")
+    listing_p.add_argument("--out", required=True, help="New host listing evidence file")
+    screen_p = guest_subs.add_parser("capture", help="Capture the current VMware guest screen")
+    screen_p.add_argument("--out", required=True, help="New host PNG evidence file")
+
     scan_p = subparsers.add_parser("scan", help="Run standalone static PE triage on a sample")
     scan_p.add_argument("sample", help="Path to sample file")
     scan_p.add_argument("--json", action="store_true", help="Print raw JSON results")
@@ -236,6 +251,11 @@ def main():
         cmd_bridge(config, args)
     elif args.command == "scan":
         cmd_scan(config, args)
+    elif args.command == "guest-static":
+        try:
+            run_guest_static(config, args)
+        except (ValueError, OSError, RuntimeError) as exc:
+            parser.exit(1, f"Guest static collection failed: {exc}\n")
     elif args.command == "yara":
         cmd_yara(config, args)
     else:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pe_meta.py -- fill the STATIC ANALYSIS rows of the course report template.
 
-    python host/pe_meta.py <sample> [--json out.json]
+    python host/pe_meta.py <sample> [--json out.json] [--strings]
 
 Covers the six template rows that Ghidra does not give us:
 
@@ -18,7 +18,7 @@ because `pip install pefile` on an analysis host is one more supply-chain step.
 
 It PARSES. It never executes, never loads, never maps the sample.
 """
-import sys, os, json, struct, hashlib, math, datetime
+import sys, os, json, struct, hashlib, math, datetime, re
 
 # ------------------------------------------------------------------ primitives
 
@@ -350,7 +350,7 @@ class PE(object):
 
 # --------------------------------------------------------------------- reporting
 
-def analyse(path):
+def analyse(path, include_strings=False):
     pe = PE(path)
     d = pe.d
     rep = {}
@@ -421,7 +421,9 @@ def analyse(path):
         secs.append({
             "name": s["name"],
             "vaddr": "0x%x" % (pe.image_base + s["vaddr"]),
+            "rva": "0x%x" % s["vaddr"],
             "vsize": s["vsize"],
+            "raw_offset": "0x%x" % s["rawptr"],
             "rawsize": s["rawsize"],
             "entropy": entropy(raw),
             "md5": hashlib.md5(raw).hexdigest() if raw else None,
@@ -471,6 +473,24 @@ def analyse(path):
                              "Windows default in Explorer"}
     rep["version_info"] = pe.versioninfo()
     rep["manifest"] = any(r["type"] == "RT_MANIFEST" for r in res)
+    if include_strings:
+        rep["strings"] = {}
+        for encoding, pattern in (
+            ("ascii", rb"[ -~]{5,}"),
+            ("utf-16le", rb"(?:[ -~]\x00){5,}"),
+        ):
+            entries = []
+            for match in re.finditer(pattern, d):
+                if len(entries) == 1500:
+                    break
+                end = min(match.end(), match.start() + (512 if encoding == "ascii" else 1024))
+                entries.append({
+                    "offset": "0x%x" % match.start(),
+                    "value": d[match.start():end].decode(encoding),
+                    "truncated": end < match.end(),
+                })
+            rep["strings"][encoding] = entries
+        rep["strings_limit_per_encoding"] = 1500
     return rep
 
 
@@ -580,7 +600,7 @@ def main(argv):
         print("ERROR: no such file: %s" % path)
         return 1
     try:
-        rep = analyse(path)
+        rep = analyse(path, include_strings="--strings" in argv)
     except ValueError as e:
         print("ERROR: %s" % e)
         return 1
