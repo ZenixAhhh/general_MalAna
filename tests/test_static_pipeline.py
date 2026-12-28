@@ -3,6 +3,7 @@ import struct
 import tempfile
 import unittest
 
+from modules.intelligence.ioc_extractor import IOCExtractor
 from modules.intelligence.yara_generator import generate_yara_rule
 from modules.reporting.reporter import build_markdown_report
 from modules.static.pe_analyzer import PEAnalyzer
@@ -75,6 +76,45 @@ def _build_synthetic_pe(ascii_ioc: bytes, utf16_ioc: str) -> bytes:
 
 
 class TestStaticPipeline(unittest.TestCase):
+    def test_domains_outside_url_spans(self):
+        url = "https://host.example/path/review.example"
+        other = "HTTPS://other.example/only.example"
+        text = f"review.example {url} APP.DLL {other} middle.example {url} host.example"
+        iocs = IOCExtractor.extract_from_text(text)
+        self.assertEqual(iocs["urls"], sorted([url, other]))
+        self.assertEqual(iocs["domains"], ["host.example", "middle.example", "review.example"])
+
+    def test_ascii_limit_preserves_wide_iocs_and_resets_on_rescan(self):
+        data = _build_synthetic_pe(b"sample", "wide.example")
+        extra = b"".join(b"item%05d\x00" % i for i in range(10001))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "sample")
+            with open(path, "wb") as sample:
+                sample.write(data + extra)
+            analyzer = PEAnalyzer(path)
+            first = analyzer.analyze()
+            self.assertIn("wide.example", first["iocs"]["domains"])
+            self.assertEqual(len(first["analysis_warnings"]), 1)
+            self.assertIn("ASCII string extraction truncated at 10,000", build_markdown_report(first))
+
+            with open(path, "wb") as sample:
+                sample.write(data)
+            second = analyzer.analyze()
+            self.assertEqual(second["filesize"], len(data))
+            self.assertEqual(len(analyzer.sections_raw), 1)
+            self.assertEqual(second["analysis_warnings"], [])
+
+    def test_string_limits_warn_only_when_unique_values_are_omitted(self):
+        analyzer = PEAnalyzer(__file__)
+        analyzer.data = b"sample\x00sample\x00\x00" + "wide01\x00wide01\x00".encode("utf-16le")
+        warnings = []
+        self.assertEqual(analyzer._extract_strings(max_strings=1, warnings=warnings), ["sample", "wide01"])
+        self.assertEqual(warnings, [])
+        analyzer.data += "wide02".encode("utf-16le")
+        analyzer._extract_strings(max_strings=1, warnings=warnings)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("UTF-16LE", warnings[0])
+
     def test_incomplete_pe_has_no_packing_assessment(self):
         data = _build_synthetic_pe(b"review.example", "example filename")
         cases = {

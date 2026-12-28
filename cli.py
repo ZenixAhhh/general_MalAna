@@ -114,6 +114,8 @@ def print_scan_summary(results):
     if results.get("imphash"):
         print(f"ImpHash: {results['imphash']}")
     print(f"Entropy: {results['overall_entropy']} ({packing_status(results)})")
+    for warning in results.get("analysis_warnings", []):
+        print(f"[!] {warning}")
 
     if results.get("capabilities"):
         print(f"\n--- Detected Capabilities ---")

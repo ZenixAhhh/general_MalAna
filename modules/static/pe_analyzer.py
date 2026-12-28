@@ -98,8 +98,8 @@ class PEAnalyzer:
             end = min(offset + max_len, len(self.data))
         return self.data[offset:end].decode("latin-1", errors="replace")
 
-    def _extract_strings(self, min_len=6, max_strings=10000):
-        """Extract printable ASCII and UTF-16LE strings from raw bytes (read-only)."""
+    def _extract_strings(self, min_len=6, max_strings=10000, warnings=None):
+        """Limit new unique strings separately for each encoding."""
         if not self.data:
             return []
 
@@ -109,21 +109,22 @@ class PEAnalyzer:
         strings = []
         seen = set()
 
-        for match in ascii_re.finditer(self.data):
-            s = match.group().decode("ascii", errors="ignore")
-            if s not in seen:
-                seen.add(s)
-                strings.append(s)
-                if len(strings) >= max_strings:
-                    return strings
-
-        for match in utf16_re.finditer(self.data):
-            s = match.group().decode("utf-16-le", errors="ignore")
-            if s not in seen:
-                seen.add(s)
-                strings.append(s)
-                if len(strings) >= max_strings:
-                    return strings
+        for encoding, pattern in (("ascii", ascii_re), ("utf-16le", utf16_re)):
+            count = 0
+            for match in pattern.finditer(self.data):
+                value = match.group().decode(encoding)
+                if value in seen:
+                    continue
+                if count >= max_strings:
+                    if warnings is not None:
+                        warnings.append(
+                            f"{encoding.upper()} string extraction truncated at {max_strings:,} "
+                            "unique strings. IOC results may be incomplete."
+                        )
+                    break
+                seen.add(value)
+                strings.append(value)
+                count += 1
 
         return strings
 
@@ -150,6 +151,7 @@ class PEAnalyzer:
             "imports": {},
             "capabilities": {},
             "iocs": {},
+            "analysis_warnings": [],
             "suspicious_indicators": []
         }
 
@@ -260,7 +262,7 @@ class PEAnalyzer:
         self._detect_capabilities(results)
 
         # Extract static strings and IOCs
-        extracted_strings = self._extract_strings()
+        extracted_strings = self._extract_strings(warnings=results["analysis_warnings"])
         results["iocs"] = IOCExtractor.extract_from_text("\n".join(extracted_strings))
 
         return results

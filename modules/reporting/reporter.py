@@ -22,6 +22,9 @@ def build_markdown_report(meta, iocs=None):
     md.append(f"- **Overall Entropy:** {meta.get('overall_entropy', 0.0)} / 8.0")
     md.append(f"- **Packing Status:** {packing_status(meta)}\n")
 
+    for warning in meta.get("analysis_warnings", []):
+        md.append(f"> **Analysis warning:** {warning}\n")
+
     md.append("## Hashes")
     md.append(f"- **MD5:** `{meta.get('md5')}`")
     md.append(f"- **SHA1:** `{meta.get('sha1')}`")

@@ -7,7 +7,8 @@ import ipaddress
 class IOCExtractor:
     IP_REGEX = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
     DOMAIN_REGEX = re.compile(r'\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,24}\b')
-    URL_REGEX = re.compile(r'https?://[a-zA-Z0-9-._~:/?#\[\]@!$&\'()*+,;=%]+')
+    URL_REGEX = re.compile(r'(?i:https?)://[a-zA-Z0-9-._~:/?#\[\]@!$&\'()*+,;=%]+')
+    FILE_SUFFIXES = (".exe", ".dll", ".sys", ".txt", ".csv", ".json", ".log", ".bat")
     SHA256_REGEX = re.compile(r'\b[a-fA-F0-9]{64}\b')
     MD5_REGEX = re.compile(r'\b[a-fA-F0-9]{32}\b')
 
@@ -34,15 +35,19 @@ class IOCExtractor:
             if cls.is_public_ip(ip):
                 iocs["ips"].add(ip)
 
-        # URLs
-        for url in cls.URL_REGEX.findall(text):
-            iocs["urls"].add(url)
-
-        # Domains
-        for domain in cls.DOMAIN_REGEX.findall(text):
-            if not any(domain in url for url in iocs["urls"]) and not cls.IP_REGEX.match(domain):
-                if not domain.endswith((".exe", ".dll", ".sys", ".txt", ".csv", ".json", ".log", ".bat")):
+        # Scan only the gaps between URLs so standalone occurrences survive.
+        def collect_domains(start, end):
+            for match in cls.DOMAIN_REGEX.finditer(text, start, end):
+                domain = match.group()
+                if not domain.lower().endswith(cls.FILE_SUFFIXES) and not cls.IP_REGEX.match(domain):
                     iocs["domains"].add(domain)
+
+        start = 0
+        for url in cls.URL_REGEX.finditer(text):
+            collect_domains(start, url.start())
+            iocs["urls"].add(url.group())
+            start = url.end()
+        collect_domains(start, len(text))
 
         # Hashes
         for h in cls.SHA256_REGEX.findall(text):
@@ -50,4 +55,4 @@ class IOCExtractor:
         for h in cls.MD5_REGEX.findall(text):
             iocs["md5"].add(h.lower())
 
-        return {k: sorted(list(v)) for k, v in iocs.items()}
+        return {k: sorted(v) for k, v in iocs.items()}
