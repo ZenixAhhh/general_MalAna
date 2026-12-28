@@ -1,5 +1,14 @@
 """Report builder generating Markdown reports."""
 
+
+def packing_status(meta):
+    if not meta.get("packing_assessed", meta.get("is_pe")):
+        return "Packing not assessed"
+    if meta.get("is_likely_packed"):
+        return "Likely packed or encrypted"
+    return "No packing indicators detected"
+
+
 def build_markdown_report(meta, iocs=None):
     if iocs is None:
         iocs = meta.get("iocs")
@@ -11,7 +20,7 @@ def build_markdown_report(meta, iocs=None):
     md.append(f"- **Architecture:** {meta.get('architecture', 'Unknown')}")
     md.append(f"- **Compile Timestamp:** {meta.get('compile_time', 'N/A')}")
     md.append(f"- **Overall Entropy:** {meta.get('overall_entropy', 0.0)} / 8.0")
-    md.append(f"- **Packing Status:** {'⚠️ **Likely Packed/Encrypted**' if meta.get('is_likely_packed') else '✅ Clean / Unpacked'}\n")
+    md.append(f"- **Packing Status:** {packing_status(meta)}\n")
 
     md.append("## Hashes")
     md.append(f"- **MD5:** `{meta.get('md5')}`")

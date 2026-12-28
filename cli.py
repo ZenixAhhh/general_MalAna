@@ -11,7 +11,7 @@ from core.bridge import AgentPipelineBridge
 from core.guest_static import run_guest_static
 from modules.static.pe_analyzer import PEAnalyzer
 from modules.intelligence.yara_generator import generate_yara_rule
-from modules.reporting.reporter import build_markdown_report
+from modules.reporting.reporter import build_markdown_report, packing_status
 
 
 def cmd_status(config, args):
@@ -106,22 +106,14 @@ def cmd_bridge(config, args):
         print(out)
 
 
-def cmd_scan(config, args):
-    if not os.path.isfile(args.sample):
-        print(f"[!] Error: File not found: {args.sample}", file=sys.stderr)
-        sys.exit(1)
-
-    print(f"[*] Analyzing static PE metadata for: {args.sample}")
-    analyzer = PEAnalyzer(args.sample)
-    results = analyzer.analyze()
-
+def print_scan_summary(results):
     print(f"\n--- Triage Summary ---")
     print(f"File: {results['filename']} ({results['filesize']:,} bytes)")
     print(f"Arch: {results['architecture']}")
     print(f"SHA256: {results['sha256']}")
     if results.get("imphash"):
         print(f"ImpHash: {results['imphash']}")
-    print(f"Entropy: {results['overall_entropy']} (Packed: {results['is_likely_packed']})")
+    print(f"Entropy: {results['overall_entropy']} ({packing_status(results)})")
 
     if results.get("capabilities"):
         print(f"\n--- Detected Capabilities ---")
@@ -133,8 +125,19 @@ def cmd_scan(config, args):
         for ind in results["suspicious_indicators"]:
             print(f"  [!] {ind}")
 
+
+def cmd_scan(config, args):
+    if not os.path.isfile(args.sample):
+        print(f"[!] Error: File not found: {args.sample}", file=sys.stderr)
+        sys.exit(1)
+
+    progress = sys.stderr if args.json else sys.stdout
+    print(f"[*] Analyzing static PE metadata for: {args.sample}", file=progress)
+    results = PEAnalyzer(args.sample).analyze()
     if args.json:
-        print("\n" + json.dumps(results, indent=2))
+        print(json.dumps(results, indent=2))
+    else:
+        print_scan_summary(results)
 
     if args.report:
         rep = build_markdown_report(results)
@@ -146,12 +149,12 @@ def cmd_scan(config, args):
             target = os.path.join(out_dir, f"{sample_tag}_report.md")
             with open(target, "w", encoding="utf-8") as f:
                 f.write(rep)
-            print(f"[+] Saved Markdown report to: {target}")
+            print(f"[+] Saved Markdown report to: {target}", file=progress)
         else:
             os.makedirs(os.path.dirname(os.path.abspath(args.report)), exist_ok=True)
             with open(args.report, "w", encoding="utf-8") as f:
                 f.write(rep)
-            print(f"[+] Saved Markdown report to: {args.report}")
+            print(f"[+] Saved Markdown report to: {args.report}", file=progress)
 
 
 def cmd_yara(config, args):

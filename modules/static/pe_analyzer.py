@@ -130,6 +130,8 @@ class PEAnalyzer:
     def analyze(self):
         with open(self.filepath, "rb") as f:
             self.data = f.read()
+        self.sections_raw.clear()
+        self.filesize = len(self.data)
 
         results = {
             "filename": os.path.basename(self.filepath),
@@ -138,6 +140,7 @@ class PEAnalyzer:
             "sha1": hashlib.sha1(self.data).hexdigest(),
             "sha256": hashlib.sha256(self.data).hexdigest(),
             "is_pe": False,
+            "packing_assessed": False,
             "architecture": "Unknown",
             "compile_time": None,
             "sections": [],
@@ -150,15 +153,19 @@ class PEAnalyzer:
             "suspicious_indicators": []
         }
 
-        if len(self.data) < 64 or self.data[:2] != b"MZ":
-            results["suspicious_indicators"].append("Not an MZ/PE executable")
+        def invalid(reason):
+            results["suspicious_indicators"].append(reason)
             return results
 
-        results["is_pe"] = True
+        if self.data[:2] != b"MZ":
+            return invalid("Not an MZ/PE executable")
+        if len(self.data) < 64:
+            return invalid("Truncated DOS header")
         pe_offset = struct.unpack_from("<I", self.data, 0x3C)[0]
-        if pe_offset + 24 > len(self.data) or self.data[pe_offset:pe_offset+4] != b"PE\x00\x00":
-            results["suspicious_indicators"].append("Missing PE signature at e_lfanew")
-            return results
+        if pe_offset < 64 or self.data[pe_offset:pe_offset+4] != b"PE\x00\x00":
+            return invalid("Missing PE signature at e_lfanew")
+        if pe_offset + 24 > len(self.data):
+            return invalid("Truncated COFF header")
 
         # COFF File Header
         coff_offset = pe_offset + 4
@@ -175,25 +182,36 @@ class PEAnalyzer:
 
         # Optional Header
         opt_hdr_offset = coff_offset + 20
+        section_tbl_offset = opt_hdr_offset + opt_hdr_size
+        if opt_hdr_size < 2 or section_tbl_offset > len(self.data):
+            return invalid("Missing or truncated optional header")
         magic = struct.unpack_from("<H", self.data, opt_hdr_offset)[0]
+        if magic not in (0x10b, 0x20b):
+            return invalid("Unsupported optional header magic")
         is_pe32_plus = (magic == 0x20b)
 
         # Data directories offset
         # PE32: 96 bytes before DataDirectories. PE32+: 112 bytes before DataDirectories.
         dd_offset = opt_hdr_offset + (112 if is_pe32_plus else 96)
+        if dd_offset > section_tbl_offset:
+            return invalid("Optional header too small for PE format")
+        directory_count = struct.unpack_from("<I", self.data, dd_offset - 4)[0]
+        if dd_offset + directory_count * 8 > section_tbl_offset:
+            return invalid("Truncated data directory table")
+        if not num_sections or section_tbl_offset + num_sections * 40 > len(self.data):
+            return invalid("Missing or truncated section table")
 
         # Parse Sections
-        section_tbl_offset = opt_hdr_offset + opt_hdr_size
         high_entropy_sections = 0
 
         for i in range(num_sections):
             sec_offset = section_tbl_offset + (i * 40)
-            if sec_offset + 40 > len(self.data):
-                break
             sec_bytes = self.data[sec_offset:sec_offset+40]
             name = sec_bytes[:8].decode("latin-1", errors="replace").rstrip("\x00")
             v_size, v_addr, raw_size, raw_ptr = struct.unpack_from("<IIII", sec_bytes, 8)
             sec_chars = struct.unpack_from("<I", sec_bytes, 36)[0]
+            if raw_size and (not raw_ptr or raw_ptr + raw_size > len(self.data)):
+                return invalid(f"Invalid or truncated raw data for section {i + 1}")
 
             self.sections_raw.append({
                 "name": name,
@@ -203,7 +221,7 @@ class PEAnalyzer:
                 "raw_size": raw_size
             })
 
-            sec_data = self.data[raw_ptr:raw_ptr+raw_size] if (raw_ptr + raw_size <= len(self.data)) else b""
+            sec_data = self.data[raw_ptr:raw_ptr+raw_size]
             entropy = shannon_entropy(sec_data)
 
             is_executable = bool(sec_chars & 0x20000000)
@@ -224,12 +242,14 @@ class PEAnalyzer:
                 "writable": is_writable
             })
 
+        results["is_pe"] = True
+        results["packing_assessed"] = True
         if high_entropy_sections > 0 or results["overall_entropy"] > 7.1:
             results["is_likely_packed"] = True
             results["suspicious_indicators"].append(f"High entropy detected ({high_entropy_sections} section(s) > 7.0) - Likely packed or encrypted")
 
         # Parse Import Table (Directory index 1: IMAGE_DIRECTORY_ENTRY_IMPORT)
-        if len(self.data) >= dd_offset + 16:
+        if directory_count >= 2:
             import_rva, import_size = struct.unpack_from("<II", self.data, dd_offset + 8)
             if import_rva and import_size:
                 import_offset = self.rva_to_offset(import_rva)

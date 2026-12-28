@@ -20,6 +20,7 @@ def _build_synthetic_pe(ascii_ioc: bytes, utf16_ioc: str) -> bytes:
     # Optional Header (PE32): magic 0x010B, 96 bytes before DataDirectories + 16*8 = 128 bytes = 224 bytes
     opt_pre = bytearray(96)
     struct.pack_into("<H", opt_pre, 0, 0x010B)
+    struct.pack_into("<I", opt_pre, 92, 16)  # NumberOfRvaAndSizes
 
     data_dirs = bytearray(128)
     # Section .text will be at RVA 0x1000, raw offset 0x200
@@ -74,6 +75,40 @@ def _build_synthetic_pe(ascii_ioc: bytes, utf16_ioc: str) -> bytes:
 
 
 class TestStaticPipeline(unittest.TestCase):
+    def test_incomplete_pe_has_no_packing_assessment(self):
+        data = _build_synthetic_pe(b"review.example", "example filename")
+        cases = {
+            "plain text": b"plain text",
+            "DOS header": data[:32],
+            "signature": data[:64],
+            "COFF header": data[:0x90],
+            "optional header": data[:0x98],
+            "magic": data[:0x98] + bytes(2) + data[0x9a:],
+            "directory count": data[:0xf4] + struct.pack("<I", 17) + data[0xf8:],
+            "section table": data[:0x178],
+            "raw data": data[:-1],
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "sample")
+            for label, payload in cases.items():
+                with self.subTest(label=label):
+                    with open(path, "wb") as sample:
+                        sample.write(payload)
+                    meta = PEAnalyzer(path).analyze()
+                    self.assertFalse(meta["is_pe"])
+                    self.assertFalse(meta["packing_assessed"])
+                    self.assertTrue(meta["suspicious_indicators"])
+                    self.assertIn("Packing not assessed", build_markdown_report(meta))
+
+    def test_high_entropy_packing_label(self):
+        data = _build_synthetic_pe(b"review.example", "example filename")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "sample")
+            with open(path, "wb") as sample:
+                sample.write(data + bytes(range(256)) * 64)
+            meta = PEAnalyzer(path).analyze()
+        self.assertIn("Likely packed or encrypted", build_markdown_report(meta))
+
     def test_guest_metadata_reports_raw_string_offsets(self):
         ascii_value = "review.example"
         wide_value = "example filename"
@@ -109,6 +144,8 @@ class TestStaticPipeline(unittest.TestCase):
         self.assertIn("virtualallocex", meta["capabilities"]["Process Injection"])
 
         report = build_markdown_report(meta)
+        self.assertTrue(meta["packing_assessed"])
+        self.assertIn("No packing indicators detected", report)
         self.assertIn("## Indicators of Compromise (IOCs)", report)
         self.assertIn(ascii_url, report)
         self.assertIn(utf16_ip, report)

@@ -2,6 +2,7 @@
 
 import os
 import json
+import sys
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_DIR = os.path.join(BASE_DIR, "config")
@@ -18,7 +19,7 @@ def load_config():
             with open(path_to_read, "r", encoding="utf-8") as fh:
                 cfg = json.load(fh)
         except Exception as e:
-            print(f"[!] Warning: failed to parse config file {path_to_read}: {e}")
+            print(f"[!] Warning: failed to parse config file {path_to_read}: {e}", file=sys.stderr)
 
     # Environment variables take precedence over config file
     if os.environ.get("GUEST_USER"):
